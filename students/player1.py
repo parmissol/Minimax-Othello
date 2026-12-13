@@ -5,7 +5,7 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, current_dir)
 sys.path.insert(0, os.path.dirname(current_dir))
 
-from student_aiSN import StudentAI
+from students.student_ai_SD import StudentAI
 from board import Board
 import math
 
