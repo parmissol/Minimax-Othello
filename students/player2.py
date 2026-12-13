@@ -24,7 +24,7 @@ class StudentAI(StudentAI):
             new_board = board.copy()
             new_board.move(move)
 
-            reward = self.alpha_beta(new_board, 3, -math.inf, math.inf)
+            reward = self.alpha_beta(new_board, super().depth(new_board), -math.inf, math.inf)
 
             if reward > best_reward:
                 best_reward = reward
