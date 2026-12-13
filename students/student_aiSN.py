@@ -55,11 +55,10 @@ class StudentAI(BaseAI):
 
     def __init__(self, player_id: int):
         super().__init__(player_id)
-        self.name = "black"
+        self.name = "SangDel"
         self.search_depth = 4
         self.nodes_visited = 0
         self.time_budget = 3.2
-        self.nodes_visited = 0
         self.last_completed_depth = 0
         self.deadline = None
         self.corners = [(0, 0), (0, 7), (7, 0), (7, 7)]
@@ -293,14 +292,13 @@ class StudentAI(BaseAI):
         
     
     def _alphabeta(self, board: Board, depth: int, alpha: float, beta: float):
-        self.nodes_visited += 1
         self._check_deadline()
         self.nodes_visited += 1
         if depth == 0 or board.game_over():
             return self._evaluate(board)
             # return self.advanced_evaluate(board , self.player_id)
             #return board.evaluate(self.player_id)
-        print('alpha beta on the board ')
+        
         legal_moves = self._ordered_moves(board,board.legal_moves())
         if not legal_moves:
             return self._evaluate(board)
@@ -331,54 +329,99 @@ class StudentAI(BaseAI):
         
         
     
-    def _move_priority(self, board: Board, move: tuple):
-        r, c = move
-        # The four corners
-        corners = {
-            (0, 0),
-            (0, 7),
-            (7, 0),
-            (7, 7)
-        }
+    # def _move_priority(self, board: Board, move: tuple):
+    #     r, c = move
+    #     # The four corners
+    #     corners = {
+    #         (0, 0),
+    #         (0, 7),
+    #         (7, 0),
+    #         (7, 7)
+    #     }
         
-        # Always prioritize corners
-        if move in corners:
+    #     # Always prioritize corners
+    #     if move in corners:
+    #         return 100
+    #     # Squares adjacent to corners
+    #     adjacent_to_corner = {
+    #         # Top-left
+    #         (0, 1): (0, 0),
+    #         (1, 0): (0, 0),
+    #         (1, 1): (0, 0),
+            
+    #         # Top-right
+    #         (0, 6): (0, 7),
+    #         (1, 7): (0, 7),
+    #         (1, 6): (0, 7),
+            
+    #         # Bottom-left
+    #         (7, 1): (7, 0),
+    #         (6, 0): (7, 0),
+    #         (6, 1): (7, 0),
+            
+    #         # Bottom-right
+    #         (7, 6): (7, 7),
+    #         (6, 7): (7, 7),
+    #         (6, 6): (7, 7)
+    #     }
+    #     corner = adjacent_to_corner.get(move)
+    #     # Avoid squares next to empty corners
+    #     if corner is not None:
+    #         cr, cc = corner
+    #         if board.grid[cr][cc] == 0:
+    #             return -200
+    #     return 0
+    
+    # def _ordered_moves(self, board: Board, legal_moves: list):
+    #     return sorted(
+    #         legal_moves,
+    #         key=lambda move: self._move_priority(board, move),
+    #         reverse=True)
+        
+        
+    def _ordered_moves(self, board, legal_moves, preferred=None):
+        return sorted(
+            legal_moves,
+            key=lambda move: self._move_priority(
+                board, move, preferred
+            ),
+            reverse=True
+        )
+        
+        
+        
+    def _move_priority(self, board, move, preferred=None):
+        r, c = move
+        # Best move from the previous completed iteration
+        if move == preferred:
+            return 10000
+        # Corners
+        if move in self.corners:
             return 100
-        # Squares adjacent to corners
-        adjacent_to_corner = {
-            # Top-left
-            (0, 1): (0, 0),
-            (1, 0): (0, 0),
+        # Dangerous squares near empty corners
+        adjacent = {
+            (0, 1): (0, 0), (1, 0): (0, 0),
             (1, 1): (0, 0),
             
-            # Top-right
-            (0, 6): (0, 7),
-            (1, 7): (0, 7),
+            (0, 6): (0, 7), (1, 7): (0, 7),
             (1, 6): (0, 7),
             
-            # Bottom-left
-            (7, 1): (7, 0),
-            (6, 0): (7, 0),
+            (7, 1): (7, 0), (6, 0): (7, 0),
             (6, 1): (7, 0),
             
-            # Bottom-right
-            (7, 6): (7, 7),
-            (6, 7): (7, 7),
+            (7, 6): (7, 7), (6, 7): (7, 7),
             (6, 6): (7, 7)
         }
-        corner = adjacent_to_corner.get(move)
-        # Avoid squares next to empty corners
+        corner = adjacent.get(move)
         if corner is not None:
             cr, cc = corner
             if board.grid[cr][cc] == 0:
                 return -200
+        # Edges
+        if r in (0, 7) or c in (0, 7):
+            return 20
         return 0
-    
-    def _ordered_moves(self, board: Board, legal_moves: list):
-        return sorted(
-            legal_moves,
-            key=lambda move: self._move_priority(board, move),
-            reverse=True)
+        
         
     def count_stable_discs(self, board: Board, player: int) -> int:
         stable = 0
