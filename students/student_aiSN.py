@@ -22,7 +22,33 @@ corners = [
     (7, 7)
 ]
 
+CORNER_RISK = {
 
+    (0, 0): [
+        ((1, 1), 50),
+        ((0, 1), 25),
+        ((1, 0), 25)
+    ],
+
+    (0, 7): [
+        ((1, 6), 50),
+        ((0, 6), 25),
+        ((1, 7), 25)
+    ],
+
+    (7, 0): [
+        ((6, 1), 50),
+        ((7, 1), 25),
+        ((6, 0), 25)
+    ],
+
+    (7, 7): [
+        ((6, 6), 50),
+        ((7, 6), 25),
+        ((6, 7), 25)
+    ]
+
+}
 
 
 class StudentAI(BaseAI):
@@ -46,39 +72,97 @@ class StudentAI(BaseAI):
         self.P2 = 2
         
     
-    def advanced_evaluate(self, board: Board, player : int) -> int:
-        opp = self.P2 if player == self.P1 else self.P1
-
+    # def advanced_evaluate(self, board: Board, player : int) -> int:
+    #     opp = self.P2 if player == self.P1 else self.P1
+    #     if board.game_over():
+    #         if board.winner == player:
+    #             return 10000
+    #         elif board.winner == opp:
+    #             return -10000
+    #         else:
+    #             return 0
+    #     mine = sum(row.count(player) for row in board.grid)
+    #     theirs = sum(row.count(opp) for row in board.grid)
+    #     total_discs = mine + theirs
+    #     score = mine - theirs
+    #     for r, c in self.corners:
+    #         if board.grid[r][c] == player:
+    #             score += 25
+    #         elif board.grid[r][c] == opp:
+    #             score -= 25
+    #     player_moves = len(board.legal_moves(player))
+    #     opp_moves = len(board.legal_moves(opp))
+    #     if total_discs < 46:
+    #         score += 2 * (player_moves - opp_moves)
+    #     else:
+    #         score -= 2 * (player_moves - opp_moves)
+    #     return score
+    
+    
+    
+    def _evaluate(self, board):
+        me = self.player_id
+        opp = 3 - me
+        # Terminal positions
         if board.game_over():
-            if board.winner == player:
-                return 10000
-            elif board.winner == opp:
-                return -10000
-            else:
+            black, white = board.score()
+            mine = black if me == 1 else white
+            theirs = white if me == 1 else black
+            margin = mine - theirs
+            if board.winner == me:
+                return 100000 + margin
+            elif board.winner == "draw":
                 return 0
-
-        mine = sum(row.count(player) for row in board.grid)
-        theirs = sum(row.count(opp) for row in board.grid)
-        total_discs = mine + theirs
-
-        score = mine - theirs
-
-        for r, c in self.corners:
-            if board.grid[r][c] == player:
-                score += 25
-            elif board.grid[r][c] == opp:
-                score -= 25
-
-        player_moves = len(board.legal_moves(player))
-        opp_moves = len(board.legal_moves(opp))
-        if total_discs < 46:
-            score += 2 * (player_moves - opp_moves)
-        else:
-            score -= 2 * (player_moves - opp_moves)
+            else:
+                return -100000 + margin
+        # Dynamic weights
+        weights = self._get_weights(board)
+        # Count discs
+        black, white = board.score()
+        mine = black if me == 1 else white
+        theirs = white if me == 1 else black
+        disc_diff = mine - theirs
+        # Corner ownership
+        corners = [
+            (0, 0), (0, 7),
+            (7, 0), (7, 7)
+        ]
+        corner_diff = sum(
+            board.grid[r][c] == me for r, c in corners
+        ) - sum(
+            board.grid[r][c] == opp for r, c in corners
+        )
+        # Mobility
+        mobility_diff = (
+            len(board.legal_moves(me))
+            - len(board.legal_moves(opp))
+        )
+        # Frontier discs
+        frontier_diff = (
+            self._frontier_count(board, opp)
+            - self._frontier_count(board, me)
+        )
+        # Stable edge discs
+        stable_diff = (
+            self._stable_edge_count(board, me)
+            - self._stable_edge_count(board, opp)
+        )
+        # Dangerous corner-adjacent squares
+        danger_diff = (
+            self._corner_risk(board, opp)
+            - self._corner_risk(board, me)
+        )
+        # Final evaluation
+        score = (
+            weights["disc"] * disc_diff
+            + weights["mobility"] * mobility_diff
+            + weights["corner"] * corner_diff
+            + weights["frontier"] * frontier_diff
+            + weights["stable"] * stable_diff
+            + danger_diff
+        )
         return score
-    
-    
-    
+
     
     
     def _count_empty(self, board):
@@ -176,11 +260,13 @@ class StudentAI(BaseAI):
     
     def _minimax(self, board: Board, depth: int):
         if depth == 0 or board.game_over():
-            return self.advanced_evaluate(board , self.player_id)
+            return self._evaluate(board)
+            #return self.advanced_evaluate(board , self.player_id)
             #return board.evaluate(self.player_id)
         legal_moves = board.legal_moves()
         if not legal_moves:
-            return self.advanced_evaluate(board , self.player_id)
+            return self._evaluate(board)
+            # return self.advanced_evaluate(board , self.player_id)
             #return board.evaluate(self.player_id)
         if board.turn == self.player_id:
             best_score = float("-inf")
@@ -211,12 +297,14 @@ class StudentAI(BaseAI):
         self._check_deadline()
         self.nodes_visited += 1
         if depth == 0 or board.game_over():
-            return self.advanced_evaluate(board , self.player_id)
+            return self._evaluate(board)
+            # return self.advanced_evaluate(board , self.player_id)
             #return board.evaluate(self.player_id)
         print('alpha beta on the board ')
         legal_moves = self._ordered_moves(board,board.legal_moves())
         if not legal_moves:
-            return self.advanced_evaluate(board , self.player_id)
+            return self._evaluate(board)
+            # return self.advanced_evaluate(board , self.player_id)
             #return board.evaluate(self.player_id)
         if board.turn == self.player_id:
             best_score = float("-inf")
@@ -297,7 +385,6 @@ class StudentAI(BaseAI):
         for r, c in self.corners:
             if board.grid[r][c] == player:
                 stable += 1
-
         for c in range(self.SIZE):
             if board.grid[0][c] == player:
                 stable += 0.3
@@ -312,4 +399,86 @@ class StudentAI(BaseAI):
         
         return int(stable)
     
+    def _get_weights(self, board):
+        empty = self._count_empty(board)
+        phase = (60 - empty) / 60
+        phase = max(0.0, min(1.0, phase))
+        weights = {
+            "disc": 0.5 + 7.5 * phase,
+            "mobility": 10 - 8.5 * phase,
+            "corner": 300,
+            "frontier": 6 - 5 * phase,
+            "stable": 12,}
+        return weights
     
+    
+    def _stable_edge_count(self, board, player):
+        stable = set()
+        corners = [
+            (0, 0, [(0, 1), (1, 0)]),
+            (0, 7, [(0, -1), (1, 0)]),
+            (7, 0, [(0, 1), (-1, 0)]),
+            (7, 7, [(0, -1), (-1, 0)])
+        ]
+        for cr, cc, directions in corners:
+            # Only count edges anchored by our own corner
+            if board.grid[cr][cc] != player:
+                continue
+            for dr, dc in directions:
+                r, c = cr, cc
+                while (0 <= r < 8 and 0 <= c < 8 and board.grid[r][c] == player):
+                    # Corners are already counted separately
+                    if (r, c) not in {
+                        (0, 0), (0, 7),
+                        (7, 0), (7, 7)
+                    }:
+                        stable.add((r, c))
+                    r += dr
+                    c += dc
+        return len(stable)
+        
+    
+    
+    
+    def _frontier_count(self, board, player):
+        count = 0
+        for r in range(8):
+            for c in range(8):
+                if board.grid[r][c] != player:
+                    continue
+                is_frontier = False
+                for dr in (-1, 0, 1):
+                    for dc in (-1, 0, 1):
+                        if dr == 0 and dc == 0:
+                            continue
+                        nr = r + dr
+                        nc = c + dc
+                        if 0 <= nr < 8 and 0 <= nc < 8:
+                            if board.grid[nr][nc] == 0:
+                                is_frontier = True
+                                break
+                    if is_frontier:
+                        break
+                if is_frontier:
+                    count += 1
+        return count
+    
+    
+    def _corner_risk(self, board, player):
+        risk = 0
+        for corner, adjacent in CORNER_RISK.items():
+            cr, cc = corner
+            # Only dangerous if the corner is empty
+            if board.grid[cr][cc] != 0:
+                continue
+            for (r, c), penalty in adjacent:
+                if board.grid[r][c] == player:
+                    risk += penalty
+        return risk
+    
+    
+    
+    
+
+
+
