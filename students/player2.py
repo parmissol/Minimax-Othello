@@ -1,4 +1,3 @@
-"""Stronger Othello AI using Minimax, Alpha-Beta Pruning, Move Ordering, and Heuristics."""
 
 import time
 from base_ai import BaseAI
